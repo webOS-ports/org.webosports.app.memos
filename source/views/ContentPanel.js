@@ -92,9 +92,21 @@ enyo.kind({
 		if (!this.memo) {
 			return false;
 		}
-		var changed = this.memo.setText(this.$.MemoText.getValue());
+		var changed = this.memo.setText(this.bodyText());
 		changed = this.memo.setTitle(this.$.TitleInput.getValue()) || changed;
 		return changed;
+	},
+
+	/**
+		The body as it is on the screen. enyo.RichText updates its value on keyup,
+		which comes after the input event that reports the edit, so getValue()
+		would be one step behind. A keyboard that withdraws and re-inserts the
+		word being composed, as LuneOS does on a back key, then left it empty and
+		the memo was dropped.
+	*/
+	bodyText: function() {
+		var node = this.$.MemoText.hasNode();
+		return node ? node.innerHTML : this.$.MemoText.getValue();
 	},
 
 	titleEdited: function() {
