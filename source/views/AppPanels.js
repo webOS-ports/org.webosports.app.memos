@@ -112,15 +112,21 @@ enyo.kind({
 		this.$.ContentPanels.render();
 		this.$.ContentPanels.reflow();
 
-		this.$.MenuRepeater.setCount(memos.length);
-		this.$.MenuRepeater.refresh();
-		this.$.EmptyMessage.setShowing(memos.length === 0);
-		this.updateCount();
+		this.refreshList();
 
 		// With nothing to show, park on the empty panel. Whether the panels can
 		// be dragged is decided by screen width in MainView.reflow(), so it is
 		// deliberately not touched here.
 		this.$.ContentPanels.setIndex(memos.length ? 1 : 0);
+	},
+
+	//* Shows the memos the store holds now. The panels are left alone.
+	refreshList: function() {
+		var count = this.store.memos.length;
+		this.$.MenuRepeater.setCount(count);
+		this.$.MenuRepeater.refresh();
+		this.$.EmptyMessage.setShowing(count === 0);
+		this.updateCount();
 	},
 
 	createPanel: function() {
@@ -263,13 +269,11 @@ enyo.kind({
 			inDone(null);
 			return;
 		}
-		var wasNew = inMemo.isNew();
 		this.store.save(inMemo, function(err) {
 			if (!err) {
-				self.$.MenuRepeater.refresh();
-				if (wasNew) {
-					self.updateCount();
-				}
+				// The store drops a memo without text, and takes it back once it
+				// has some: its row has to go and come with it.
+				self.refreshList();
 			}
 			inDone(err);
 		});
