@@ -127,7 +127,8 @@ enyo.kind({
 		return this.$.ContentPanels.createComponent({
 			kind: "ContentPanel",
 			onMemoEdited: "memoEdited",
-			onDeleteRequested: "deleteRequested"
+			onDeleteRequested: "deleteRequested",
+			onListRequested: "handleBackGesture"
 		}, {owner: this});
 	},
 

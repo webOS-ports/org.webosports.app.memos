@@ -15,7 +15,9 @@ enyo.kind({
 		//* Sent after the memo has been edited; inEvent.memo is the memo.
 		onMemoEdited: "",
 		//* Sent when the user asks to delete; the owner confirms first.
-		onDeleteRequested: ""
+		onDeleteRequested: "",
+		//* Sent when the user taps or pulls the grabber to get back to the list.
+		onListRequested: ""
 	},
 
 	published: {
@@ -38,7 +40,7 @@ enyo.kind({
 					handlers: {ondragstart: ""}}
 			]},
 		{kind: "onyx.Toolbar", components: [
-			{name: "Grabber", kind: "onyx.Grabber"},
+			{name: "Grabber", kind: "onyx.Grabber", ontap: "grabberTapped", ondragstart: "grabberPulled"},
 			{name: "ColourPicker", kind: "ColourPicker", classes: "colour-picker-bar",
 				onColourChanged: "colourEdited"}
 		]}
@@ -49,10 +51,22 @@ enyo.kind({
 		this.$.TitleInput.setPlaceholder($L("Title..."));
 	},
 
-	reflow: function() {
-		this.inherited(arguments);
-		// The grabber only means anything when the panels can be dragged.
-		this.$.Grabber.applyStyle("visibility", enyo.Panels.isScreenNarrow() ? "hidden" : "visible");
+	//* The way back to the list without a back button, when the memo covers it:
+	//* on a narrow screen always, on a wide one after it was dragged over the
+	//* list or turned while a memo was open.
+	grabberTapped: function() {
+		this.doListRequested();
+		return true;
+	},
+
+	//* The panels cannot be dragged on a narrow screen, so a pull goes back at
+	//* once. On a wide one it drags the panel, as before.
+	grabberPulled: function() {
+		if (!enyo.Panels.isScreenNarrow()) {
+			return false;
+		}
+		this.doListRequested();
+		return true;
 	},
 
 	//* Loads a memo into the editor.
