@@ -261,11 +261,22 @@ enyo.kind({
 		return memo;
 	},
 
-	//* Adds a memo to the in-memory list without touching the database.
+	/**
+		Adds a memo to the in-memory list without touching the database. It goes
+		where its position puts it, which is where a reload would show it: a new
+		memo on top, a memo that was dropped while empty and then written in again
+		back in its old place.
+	*/
 	track: function(inMemo) {
-		if (enyo.indexOf(inMemo, this.memos) < 0) {
-			this.memos.unshift(inMemo);
+		if (enyo.indexOf(inMemo, this.memos) >= 0) {
+			return;
 		}
+		var position = inMemo.getPosition();
+		var index = 0;
+		while (index < this.memos.length && this.memos[index].getPosition() < position) {
+			index++;
+		}
+		this.memos.splice(index, 0, inMemo);
 	},
 
 	indexOf: function(inMemo) {
