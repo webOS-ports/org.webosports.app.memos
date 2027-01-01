@@ -74,7 +74,7 @@ enyo.kind({
 		if (!this.memo) {
 			return;
 		}
-		this.$.TitleInput.setValue(this.memo.getTitle());
+		this.showTitle(this.memo.getTitle());
 		// The display form: html-escaped, newlines as <br/>, and URLs turned into
 		// links by the system text indexer. Memo.sanitize() reverses it on the way
 		// back out, the same round trip com.palm.app.notes does.
@@ -106,9 +106,42 @@ enyo.kind({
 		if (!this.memo) {
 			return false;
 		}
-		var changed = this.memo.setText(this.$.MemoText.getValue());
-		changed = this.memo.setTitle(this.$.TitleInput.getValue()) || changed;
+		var changed = this.memo.setText(this.bodyText());
+		// Only a title the user typed is a title of their own. The field also
+		// shows the one derived from the body; writing that back would pin it, so
+		// the title no longer followed the body and a memo with all its text
+		// deleted was kept, under the title it once had.
+		var title = this.$.TitleInput.getValue();
+		if (title !== this.shownTitle) {
+			this.shownTitle = title;
+			changed = this.memo.setTitle(title) || changed;
+		}
+		// A derived title follows the body; show it, but not under the user's
+		// fingers while they are in the field.
+		if (this.memo.isTitleAuto() && !this.$.TitleInput.hasFocus()) {
+			this.showTitle(this.memo.getTitle());
+		}
 		return changed;
+	},
+
+	//* Puts a title in the field that is ours, not typed; see commit().
+	showTitle: function(inTitle) {
+		this.shownTitle = inTitle;
+		if (this.$.TitleInput.getValue() !== inTitle) {
+			this.$.TitleInput.setValue(inTitle);
+		}
+	},
+
+	/**
+		The body as it is on the screen. enyo.RichText updates its value on keyup,
+		which comes after the input event that reports the edit, so getValue()
+		would be one step behind. A keyboard that withdraws and re-inserts the
+		word being composed, as LuneOS does on a back key, then left it empty and
+		the memo was dropped.
+	*/
+	bodyText: function() {
+		var node = this.$.MemoText.hasNode();
+		return node ? node.innerHTML : this.$.MemoText.getValue();
 	},
 
 	titleEdited: function() {
@@ -120,7 +153,7 @@ enyo.kind({
 		// An emptied title falls back to the derived one; show that immediately
 		// rather than leaving the field blank.
 		if (this.memo && !enyo.trim(this.$.TitleInput.getValue())) {
-			this.$.TitleInput.setValue(this.memo.getTitle());
+			this.showTitle(this.memo.getTitle());
 		}
 		return true;
 	},

@@ -295,6 +295,40 @@ t('new memos sort above existing ones', function () {
   assert.deepStrictEqual(s.memos.map(function (m) { return m.getText(); }), ['newer', 'older']);
 });
 
+t('a memo that is dropped and written again keeps its place', function () {
+  var s = newStore();
+  s.load('', function () {});
+  ['one', 'two', 'three'].forEach(function (text) {
+    var m = s.createMemo(); m.setText(text); s.save(m, function () {});
+  });
+  function texts() { return s.memos.map(function (m) { return m.getText(); }); }
+  assert.deepStrictEqual(texts(), ['three', 'two', 'one']);
+
+  // Emptied: the store drops it. Written in again: it is taken back.
+  [s.memos[2], s.memos[1]].forEach(function (m) {
+    var text = m.getText();
+    m.setText('');
+    s.save(m, function (e) { assert.ifError(e); });
+    assert.strictEqual(s.indexOf(m), -1);
+    m.setText(text + ' again');
+    s.save(m, function (e) { assert.ifError(e); });
+  });
+  var shown = texts();
+  assert.deepStrictEqual(shown, ['three', 'two again', 'one again']);
+
+  s.load('', function () {});
+  assert.deepStrictEqual(texts(), shown, 'a reload should not move anything');
+});
+
+t('tracking a memo twice lists it once', function () {
+  var s = newStore();
+  s.load('', function () {});
+  var m = s.createMemo();
+  s.track(m);
+  s.track(m);
+  assert.strictEqual(s.memos.length, 1);
+});
+
 t('delete removes the record and the list entry', function () {
   var s = newStore();
   s.load('', function () {});

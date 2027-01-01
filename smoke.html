@@ -145,6 +145,144 @@
 						? true : "list grew to " + panels.store.memos.length;
 				});
 
+				// The list keeps its own row count, which has to follow the store.
+				function rowsMatch() {
+					var rows = panels.$.MenuRepeater.getCount(), memos = panels.store.memos.length;
+					return rows === memos ? true : rows + " rows for " + memos + " memos";
+				}
+
+				check("the list has no row for a memo abandoned blank", rowsMatch);
+
+				check("a blank memo with only a colour picked leaves no row", function() {
+					panels.newMemo();
+					var memo = panels.store.memos[0];
+					panels.panelFor(memo).$.ColourPicker.$.colour_pink.setActive(true);
+					panels.saveMemo(memo);
+					return panels.store.memos.indexOf(memo) < 0 ? rowsMatch() : "still in the store";
+				});
+
+				check("its row is back once it has text", function() {
+					var panel = panels.currentPanel();
+					panel.$.MemoText.setValue("written after all");
+					panel.commit();
+					panels.saveMemo(panel.memo);
+					return panels.store.memos.indexOf(panel.memo) >= 0 ? rowsMatch() : "not in the store";
+				});
+
+				check("emptying a saved memo removes its row", function() {
+					var panel = panels.currentPanel();
+					panel.$.MemoText.setValue("");
+					panel.$.TitleInput.setValue("");
+					panel.commit();
+					panels.saveMemo(panel.memo);
+					return panels.store.memos.indexOf(panel.memo) < 0 ? rowsMatch() : "still in the store";
+				});
+
+				check("an edit is saved as typed, before any keyup", function() {
+					panels.newMemo();
+					var panel = panels.currentPanel();
+					var node = panel.$.MemoText.hasNode();
+					node.innerHTML = "typed";
+					node.dispatchEvent(new Event("input", {bubbles: true}));
+					var got = panel.memo.getText();
+					panels.saveMemo(panel.memo);
+					return got === "typed" ? true : "memo holds " + JSON.stringify(got);
+				});
+
+				// What a device does: the text goes into the node, then an input event.
+				function type(panel, html) {
+					var node = panel.$.MemoText.hasNode();
+					node.innerHTML = html;
+					node.dispatchEvent(new Event("input", {bubbles: true}));
+					panels.saveMemo(panel.memo);
+				}
+				function typeTitle(panel, title) {
+					var node = panel.$.TitleInput.hasNode();
+					node.value = title;
+					node.dispatchEvent(new Event("input", {bubbles: true}));
+					panels.saveMemo(panel.memo);
+				}
+				function shown() {
+					return enyo.map(panels.store.memos, function(m) { return m.getText(); }).join(",");
+				}
+				// Opens the memo with this text the way a fresh start would: from the store.
+				function reopen(text) {
+					panels.reload();
+					var memo = enyo.filter(panels.store.memos, function(m) { return m.getText() === text; })[0];
+					panels.selectMemo(memo);
+					return panels.panelFor(memo);
+				}
+
+				check("the title field follows the body while no title was typed", function() {
+					window.localStorage.clear();
+					panels.reload();
+					enyo.forEach(["one", "two", "three"], function(text) {
+						panels.newMemo();
+						type(panels.currentPanel(), text);
+					});
+					var panel = panels.currentPanel();
+					var field = panel.$.TitleInput.getValue();
+					return field === "three" ? true : "field shows " + JSON.stringify(field);
+				});
+
+				check("a reopened memo's title still follows its body", function() {
+					var panel = reopen("one");
+					if (panel.$.TitleInput.getValue() !== "one") { return "opened with " + JSON.stringify(panel.$.TitleInput.getValue()); }
+					type(panel, "one more word");
+					var title = panel.memo.getTitle(), field = panel.$.TitleInput.getValue();
+					return title === "one more word" && field === title
+						? true : "title " + JSON.stringify(title) + ", field " + JSON.stringify(field);
+				});
+
+				check("deleting all text of a reopened memo drops it", function() {
+					var panel = reopen("one more word");
+					type(panel, "<div><br></div>");
+					if (panels.store.memos.indexOf(panel.memo) >= 0) { return "still in the store, titled " + JSON.stringify(panel.memo.getTitle()); }
+					return panel.$.TitleInput.getValue() === "" ? rowsMatch() : "field still shows " + JSON.stringify(panel.$.TitleInput.getValue());
+				});
+
+				check("written in again, it is back where it was", function() {
+					var panel = panels.currentPanel();
+					type(panel, "one again");
+					var now = shown();
+					if (now !== "three,two,one again") { return "list shows " + now; }
+					panels.reload();
+					return shown() === now ? true : "a reload moved it: " + shown();
+				});
+
+				check("a typed title stays when the body changes", function() {
+					var panel = reopen("two");
+					typeTitle(panel, "Shopping");
+					type(panel, "milk");
+					var title = panel.memo.getTitle(), field = panel.$.TitleInput.getValue();
+					return title === "Shopping" && field === "Shopping"
+						? true : "title " + JSON.stringify(title) + ", field " + JSON.stringify(field);
+				});
+
+				check("a typed title keeps a memo whose text is deleted", function() {
+					var panel = panels.currentPanel();
+					type(panel, "");
+					return panels.store.memos.indexOf(panel.memo) >= 0 && panel.memo.getTitle() === "Shopping"
+						? rowsMatch() : "dropped, or titled " + JSON.stringify(panel.memo.getTitle());
+				});
+
+				check("a typed title survives a reopen", function() {
+					var panel = panels.currentPanel();
+					type(panel, "milk");
+					panel = reopen("milk");
+					type(panel, "milk and eggs");
+					return panel.memo.getTitle() === "Shopping" ? true : "title " + JSON.stringify(panel.memo.getTitle());
+				});
+
+				check("clearing a typed title goes back to the derived one", function() {
+					var panel = panels.currentPanel();
+					typeTitle(panel, "");
+					type(panel, "milk, eggs and bread");
+					var title = panel.memo.getTitle(), field = panel.$.TitleInput.getValue();
+					return title === "milk, eggs and bread" && field === title
+						? true : "title " + JSON.stringify(title) + ", field " + JSON.stringify(field);
+				});
+
 				check("no uncaught errors", function() {
 					return window.__errors.length === 0 ? true : window.__errors.join(" | ");
 				});
